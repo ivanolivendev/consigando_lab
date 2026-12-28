@@ -1,0 +1,76 @@
+name: consigando-lab
+
+# As senhas abaixo servem só para desenvolvimento na própria máquina.
+services:
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/consigando
+      DB_USERNAME: consigando
+      DB_PASSWORD: consigando
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 5
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: consigando
+      POSTGRES_USER: consigando
+      POSTGRES_PASSWORD: consigando
+    ports:
+      # 5433 para não brigar com um PostgreSQL já instalado na máquina.
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Via TCP, para só responder depois que a inicialização do banco terminar.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "consigando"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Só sobe com: docker compose run --rm --build testes
+  testes:
+    profiles: [testes]
+    build:
+      context: .
+      target: fontes
+    command: mvn --batch-mode --no-transfer-progress test
+    depends_on:
+      postgres-testes:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres-testes:5432/consigando
+      DB_USERNAME: consigando
+      DB_PASSWORD: consigando
+    volumes:
+      - maven-cache:/root/.m2
+
+  # Banco descartável, separado do banco de desenvolvimento.
+  postgres-testes:
+    profiles: [testes]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: consigando
+      POSTGRES_USER: consigando
+      POSTGRES_PASSWORD: consigando
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "consigando"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
+  maven-cache:

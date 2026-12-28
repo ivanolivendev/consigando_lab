@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: consigando-lab
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/consigando}
+    username: ${DB_USERNAME:consigando}
+    password: ${DB_PASSWORD:consigando}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # as tabelas são criadas só pelo Flyway
